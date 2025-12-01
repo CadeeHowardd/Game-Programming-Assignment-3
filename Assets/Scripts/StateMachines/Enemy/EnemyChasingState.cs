@@ -20,7 +20,20 @@ public class EnemyChasingState : EnemyBaseState
     {
         if (stateMachine.Player == null || !IsInChaseRange())
         {
-            stateMachine.SwitchState(new EnemyIdleState(stateMachine));
+            if (stateMachine.PatrolPoints != null && stateMachine.PatrolPoints.Length >= 2)
+            {
+                stateMachine.SwitchState(new EnemyPatrollingState(stateMachine));
+            }
+            else
+            {
+                stateMachine.SwitchState(new EnemyIdleState(stateMachine));
+            }
+            return;
+        }
+
+        if (IsInAttackRange())
+        {
+            stateMachine.SwitchState(new EnemyAttackingState(stateMachine));
             return;
         }
 
@@ -32,21 +45,13 @@ public class EnemyChasingState : EnemyBaseState
             Vector3 desired = stateMachine.NavMeshAgent.desiredVelocity;
             desired.y = 0f;
 
-            // Move body and keep agent synced (handled in base Move)
             Move(desired, deltaTime);
-
-            // Face the player
             FacePlayer();
 
-            // Drive animator blend (Idle↔Walk/Run) by speed
             if (stateMachine.Animator != null)
             {
                 stateMachine.Animator.SetFloat(SpeedHash, desired.magnitude);
             }
-        }
-        else
-        {
-            stateMachine.SwitchState(new EnemyIdleState(stateMachine));
         }
     }
 

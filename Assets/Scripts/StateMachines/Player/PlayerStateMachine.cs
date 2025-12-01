@@ -5,7 +5,7 @@ public class PlayerStateMachine : StateMachine
     [Header("References")]
     public InputReader InputReader;
     public CharacterController Controller;
-    public Animator Animator;  // Changed from AnimatorComponent
+    public Animator Animator;
     public ForceReceiver ForceReceiver;
     public Health Health;
     public PlayerWealth Wealth;
@@ -13,30 +13,26 @@ public class PlayerStateMachine : StateMachine
     public Targeter Targeter;
 
     [Header("Movement Settings")]
-    public float MovementSpeed = 5f;  // Changed from MoveSpeed
+    public float MovementSpeed = 5f;
     public float JumpForce = 5f;
-    public float RotationSpeed = 10f;  // Added
+    public float RotationSpeed = 10f;
 
     [Header("Combat")]
-    public Attack[] Attacks;  // Added for attacking state
+    public Attack[] Attacks;
 
-    // Properties that states expect
-    public Transform MainCameraTransform { get; private set; }  // Changed from CameraTransform
+    public Transform MainCameraTransform { get; private set; }
 
     private void Start()
     {
-        // Auto-assign the main camera if not manually set
         MainCameraTransform = Camera.main.transform;
-
-        // Start in movement state
         SwitchState(new PlayerMovementState(this));
     }
 
     private void OnEnable()
     {
-
         if (Health != null)
         {
+            Health.OnTakeDamage += HandleTakeDamage;
             Health.OnDie += HandleDeath;
         }
     }
@@ -45,22 +41,22 @@ public class PlayerStateMachine : StateMachine
     {
         if (Health != null)
         {
+            Health.OnTakeDamage -= HandleTakeDamage;
             Health.OnDie -= HandleDeath;
         }
     }
 
+    private void HandleTakeDamage()
+    {
+        SwitchState(new PlayerImpactState(this));
+    }
+
     private void HandleDeath()
     {
-        // Player death handling - respawn or game over
-        GameController gameController = FindObjectOfType<GameController>();
-        if (gameController != null)
-        {
-            gameController.RespawnPlayer();
-        }
+        SwitchState(new PlayerDeathState(this));
     }
 }
 
-// Attack struct for combat system
 [System.Serializable]
 public class Attack
 {

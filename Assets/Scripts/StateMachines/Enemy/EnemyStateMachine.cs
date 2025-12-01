@@ -15,13 +15,18 @@ public class EnemyStateMachine : StateMachine
     [field: SerializeField] public float PlayerChasingRange { get; private set; } = 10f;
     [field: SerializeField] public float AttackRange { get; private set; } = 2f;
 
+    [field: SerializeField] public int AttackDamage { get; private set; } = 10;
+    [field: SerializeField] public float AttackKnockback { get; private set; } = 5f;
+
+    [field: SerializeField] public Transform[] PatrolPoints { get; private set; }
+    public int CurrentPatrolIndex { get; set; } = -1;
+
     public GameObject Player { get; private set; }
 
     private static readonly int SpeedHash = Animator.StringToHash("Speed");
 
     private void Start()
     {
-        // --- Auto-assign components if not set in Inspector ---
         CharacterController ??= GetComponent<CharacterController>();
         Animator ??= GetComponent<Animator>();
         NavMeshAgent ??= GetComponent<NavMeshAgent>();
@@ -35,18 +40,22 @@ public class EnemyStateMachine : StateMachine
 
         if (NavMeshAgent != null)
         {
-            // Configure the NavMeshAgent
             NavMeshAgent.updatePosition = false;
             NavMeshAgent.updateRotation = false;
             NavMeshAgent.speed = MovementSpeed;
             NavMeshAgent.stoppingDistance = AttackRange;
         }
 
-        // --- NEW: make sure the agent is actually on the NavMesh before any state runs ---
         TryPlaceOnNavMesh();
 
-        // --- Start in idle state ---
-        SwitchState(new EnemyIdleState(this));
+        if (PatrolPoints != null && PatrolPoints.Length >= 2)
+        {
+            SwitchState(new EnemyPatrollingState(this));
+        }
+        else
+        {
+            SwitchState(new EnemyIdleState(this));
+        }
     }
 
     private void OnEnable()
@@ -69,42 +78,34 @@ public class EnemyStateMachine : StateMachine
 
     private void LateUpdate()
     {
-        // --- NEW: keep Animator "Speed" synced with agent velocity for Blend Tree ---
         if (Animator == null || NavMeshAgent == null) return;
 
         float speed = 0f;
-
         if (NavMeshAgent.isActiveAndEnabled)
             speed = NavMeshAgent.desiredVelocity.magnitude;
 
         Animator.SetFloat(SpeedHash, speed);
     }
 
-    // --- NEW: safely snap to NavMesh if not already on one ---
     private void TryPlaceOnNavMesh()
     {
         if (NavMeshAgent == null || !NavMeshAgent.isActiveAndEnabled) return;
         if (NavMeshAgent.isOnNavMesh) return;
 
-        // Try to find nearby navmesh surface and warp onto it
         if (NavMesh.SamplePosition(transform.position, out var hit, 3f, NavMesh.AllAreas))
         {
             NavMeshAgent.Warp(hit.position);
-        }
-        else
-        {
-            Debug.LogWarning($"{name}: Could not find NavMesh nearby!");
         }
     }
 
     private void HandleTakeDamage()
     {
-        // Placeholder for Hurt/Flinch logic
+        SwitchState(new EnemyImpactState(this));
     }
 
     private void HandleDie()
     {
-        Destroy(gameObject, 3f);
+        SwitchState(new EnemyDeathState(this));
     }
 
     private void OnDrawGizmosSelected()
